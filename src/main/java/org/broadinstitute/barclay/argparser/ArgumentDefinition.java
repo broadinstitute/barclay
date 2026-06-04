@@ -4,6 +4,8 @@ import org.broadinstitute.barclay.utils.Utils;
 
 import java.io.PrintStream;
 import java.lang.reflect.*;
+import java.net.URI;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -260,6 +262,9 @@ public abstract class ArgumentDefinition {
                                     getEnumOptions(clazz)));
                 }
             }
+            if (Path.class.isAssignableFrom(clazz)) {
+                return constructPathFromString(stringValue, argumentName);
+            }
             // Need to use getDeclaredConstructor() instead of getConstructor() in case the constructor
             // is non-public. Set it to be accessible if it isn't already.
             final Constructor<?> ctor = clazz.getDeclaredConstructor(String.class);
@@ -280,6 +285,34 @@ public abstract class ArgumentDefinition {
                     argumentName,
                     stringValue,
                     String.format("Failure constructing '%s' from the string '%s'.", clazz.getSimpleName(), stringValue));
+        }
+    }
+
+    /**
+     * Construct a {@link Path} from a string value. If the string value is a valid URI (contains a scheme
+     * component such as "gs://", "s3://", "file://"), it will be constructed via {@link Path#of(URI)}.
+     * Otherwise, it is treated as a local filesystem path via {@link Path#of(String, String...)}.
+     *
+     * @param stringValue the string representation of the path or URI
+     * @param argumentName the argument name for error reporting
+     * @return a Path instance
+     */
+    private static Path constructPathFromString(final String stringValue, final String argumentName) {
+        try {
+            final URI uri = URI.create(stringValue);
+            if (uri.getScheme() != null) {
+                return Path.of(uri);
+            }
+        } catch (final IllegalArgumentException e) {
+            // Not a valid URI — fall through to local path handling
+        }
+        try {
+            return Path.of(stringValue);
+        } catch (final Exception e) {
+            throw new CommandLineException.BadArgumentValue(
+                    argumentName,
+                    stringValue,
+                    String.format("Failure constructing a Path from the string '%s': %s", stringValue, e.getMessage()));
         }
     }
 
@@ -343,10 +376,14 @@ public abstract class ArgumentDefinition {
         return sb.toString();
     }
 
-    // True if clazz is an enum, or if it has a ctor that takes a single String argument.
+    // True if clazz is an enum, has a ctor that takes a single String argument,
+    // or is java.nio.file.Path (which is constructed via Path.of()).
     private boolean canBeMadeFromString() {
         final Class<?> clazz = getClassForUnderlyingField();
         if (clazz.isEnum()) {
+            return true;
+        }
+        if (Path.class.isAssignableFrom(clazz)) {
             return true;
         }
         try {
