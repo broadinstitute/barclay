@@ -6,3 +6,5 @@ build
 gradlew.bat
 out
 .java-version
+
+bin/
