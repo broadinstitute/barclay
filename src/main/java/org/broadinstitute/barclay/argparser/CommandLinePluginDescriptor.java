@@ -1,5 +1,6 @@
 package org.broadinstitute.barclay.argparser;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 
@@ -124,6 +125,17 @@ public abstract class CommandLinePluginDescriptor<T> {
      * @return a class that is upper bounded by type {@code T}
      */
     public abstract Class<?> getPluginBaseClass();
+
+    /**
+     * The plugin classes managed by this descriptor, if the descriptor knows them, for example from a list written
+     * at build time. Finding them by scanning the packages returned by {@link #getPackageNames} loads every class in
+     * those packages, which is slow when the packages are large. Classes returned here are still passed to
+     * {@link #includePluginClass} before {@link #createInstanceForPlugin}.
+     *
+     * @return the plugin classes, in the order they should be instantiated, or null (the default) to find them by
+     * scanning the packages returned by {@link #getPackageNames}
+     */
+    public Collection<Class<?>> getPluginClasses() { return null; }
 
     /**
      * Determine if a plugin class should be retained for this descriptor. Return true if the

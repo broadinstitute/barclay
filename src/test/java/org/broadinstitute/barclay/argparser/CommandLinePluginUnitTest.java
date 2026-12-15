@@ -336,6 +336,38 @@ public class CommandLinePluginUnitTest {
         Assert.assertEquals(plugins.get(1).getClass().getSimpleName(), TestPluginWithOptionalArg.class.getSimpleName());
     }
 
+    // a descriptor that lists its plugin classes instead of having the parser scan its package for them
+    public static class TestListedPluginDescriptor extends TestPluginDescriptor {
+        final List<Class<?>> instantiated = new ArrayList<>();
+
+        public TestListedPluginDescriptor() { super(Collections.emptyList()); }
+
+        @Override
+        public Collection<Class<?>> getPluginClasses() { return Arrays.asList(TestPlugin.class, TestPluginWithOptionalArg.class); }
+
+        @Override
+        public TestPluginBase createInstanceForPlugin(final Class<?> pluggableClass) throws IllegalAccessException, InstantiationException {
+            instantiated.add(pluggableClass);
+            return super.createInstanceForPlugin(pluggableClass);
+        }
+    }
+
+    @Test
+    public void testListedPluginClasses() {
+        final TestListedPluginDescriptor descriptor = new TestListedPluginDescriptor();
+        final CommandLineParser clp = new CommandLineArgumentParser(new Object(), Collections.singletonList(descriptor), Collections.emptySet());
+        // only the listed classes, in their order, although the package has more plugins
+        Assert.assertEquals(descriptor.instantiated, Arrays.asList(TestPlugin.class, TestPluginWithOptionalArg.class));
+
+        clp.parseArguments(System.out, new String[] {
+                "--" + TestPluginDescriptor.testPluginArgumentName, TestPlugin.class.getSimpleName(),
+                "--" + TestPlugin.argumentName, "3"
+        });
+        final List<TestPluginBase> plugins = clp.getPluginDescriptor(TestListedPluginDescriptor.class).getResolvedInstances();
+        Assert.assertEquals(plugins.size(), 1);
+        Assert.assertEquals(((TestPlugin) plugins.get(0)).argumentForTestPlugin, Integer.valueOf(3));
+    }
+
     @Test(expectedExceptions = CommandLineException.class)
     public void testEnableNonExistentPlugin() {
         CommandLineParser clp = new CommandLineArgumentParser(new Object(),
