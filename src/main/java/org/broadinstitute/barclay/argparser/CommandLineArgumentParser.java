@@ -370,14 +370,17 @@ public final class CommandLineArgumentParser implements CommandLineParser {
         );
     }
 
-    // Find all of the classes that derive from the class specified by the descriptor, obtain an
-    // instance each and add its ArgumentDefinitions
+    // Find all of the classes that derive from the class specified by the descriptor (or take the descriptor's list of
+    // them), obtain an instance each and add its ArgumentDefinitions
     private void findPluginsForDescriptor(final CommandLinePluginDescriptor<?> pluginDescriptor)
     {
-        final ClassFinder classFinder = new ClassFinder();
-        pluginDescriptor.getPackageNames().forEach(
-                pkg -> classFinder.find(pkg, pluginDescriptor.getPluginBaseClass()));
-        final Set<Class<?>> pluginClasses = classFinder.getClasses();
+        Collection<Class<?>> pluginClasses = pluginDescriptor.getPluginClasses();
+        if (pluginClasses == null) {
+            final ClassFinder classFinder = new ClassFinder();
+            pluginDescriptor.getPackageNames().forEach(
+                    pkg -> classFinder.find(pkg, pluginDescriptor.getPluginBaseClass()));
+            pluginClasses = classFinder.getClasses();
+        }
 
         for (Class<?> c : pluginClasses) {
             if (pluginDescriptor.includePluginClass(c)) {
